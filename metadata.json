@@ -1,0 +1,6 @@
+{
+  "name": "LogBridge",
+  "description": "Connect an Android device over USB-C using WebUSB ADB, inspect system logs across logcat buffers, or import log files and export filtered reports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
