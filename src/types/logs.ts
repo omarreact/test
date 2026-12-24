@@ -4,7 +4,7 @@ export type LogBuffer = 'all' | 'main' | 'system' | 'crash' | 'events' | 'radio'
 
 export type ExportFormat = 'log' | 'txt' | 'json' | 'csv' | 'report';
 
-export type WorkspaceView = 'logs' | 'device' | 'commands' | 'snapshots';
+export type WorkspaceView = 'guide' | 'logs' | 'device' | 'commands' | 'snapshots' | 'pixelos';
 
 export type ConnectionStatus =
   | 'disconnected'

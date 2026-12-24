@@ -1,5 +1,7 @@
 import {
   Archive,
+  Compass,
+  Layers,
   ScrollText,
   Smartphone,
   Terminal,
@@ -34,10 +36,12 @@ interface SidebarProps {
 }
 
 const NAV_ITEMS: { id: WorkspaceView; label: string; icon: typeof ScrollText }[] = [
-  { id: 'logs', label: 'System Logs', icon: ScrollText },
-  { id: 'device', label: 'Device Info', icon: Smartphone },
-  { id: 'commands', label: 'CLI Commands', icon: Terminal },
-  { id: 'snapshots', label: 'Snapshots', icon: Archive },
+  { id: 'guide', label: 'Guided Setup', icon: Compass },
+  { id: 'pixelos', label: 'PixelOS Builder', icon: Layers },
+  { id: 'logs', label: 'Phone Logs', icon: ScrollText },
+  { id: 'device', label: 'Device Details', icon: Smartphone },
+  { id: 'commands', label: 'Terminal Helper', icon: Terminal },
+  { id: 'snapshots', label: 'Saved Logs', icon: Archive },
 ];
 
 const BUFFER_ITEMS: { id: LogBuffer; label: string }[] = [

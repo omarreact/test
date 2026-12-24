@@ -150,6 +150,79 @@ export async function connectAndroidDevice(
   };
 }
 
+export async function getPairedAndroidDevices(): Promise<AdbDaemonWebUsbDevice[]> {
+  const manager = AdbDaemonWebUsbDeviceManager.BROWSER;
+  if (!manager) return [];
+  try {
+    return await manager.getDevices();
+  } catch {
+    return [];
+  }
+}
+
+export async function connectPairedAndroidDevice(
+  device: AdbDaemonWebUsbDevice,
+  onStatus: (status: ConnectionStatus, detail?: string) => void
+): Promise<ActiveAdbSession> {
+  onStatus('connecting', `Reconnecting to ${device.name || device.serial}...`);
+  const connection = await device.connect();
+
+  onStatus(
+    'authorizing',
+    'Unlock your phone and tap "Allow" if prompted for USB debugging.'
+  );
+  const credentialStore = new AdbWebCredentialStore('LogBridge');
+  const transport = await AdbDaemonTransport.authenticate({
+    serial: device.serial,
+    connection,
+    credentialStore,
+  });
+
+  const adb = new Adb(transport);
+  onStatus('connected', `Connected to ${device.name || device.serial}`);
+
+  return {
+    adb,
+    serial: device.serial,
+    deviceName: device.name || device.serial,
+    close: async () => {
+      try {
+        await adb.close();
+      } catch {
+        // Ignore close errors
+      }
+    },
+  };
+}
+
+interface UsbEventTarget {
+  addEventListener: (type: 'connect' | 'disconnect', listener: () => void) => void;
+  removeEventListener: (type: 'connect' | 'disconnect', listener: () => void) => void;
+}
+
+export function subscribeUsbHotplug(
+  onConnect: () => void,
+  onDisconnect: () => void
+): () => void {
+  if (typeof navigator === 'undefined') {
+    return () => {};
+  }
+  const usb = (navigator as Navigator & { usb?: UsbEventTarget }).usb;
+  if (!usb || typeof usb.addEventListener !== 'function') {
+    return () => {};
+  }
+  try {
+    usb.addEventListener('connect', onConnect);
+    usb.addEventListener('disconnect', onDisconnect);
+    return () => {
+      usb.removeEventListener('connect', onConnect);
+      usb.removeEventListener('disconnect', onDisconnect);
+    };
+  } catch {
+    return () => {};
+  }
+}
+
 export async function runShellText(adb: Adb, command: string): Promise<string> {
   if (adb.subprocess.shellProtocol) {
     const result = await adb.subprocess.shellProtocol.spawnWaitText(command);

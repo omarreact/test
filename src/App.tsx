@@ -43,14 +43,18 @@ import {
 import {
   clearDeviceLogcat,
   connectAndroidDevice,
+  connectPairedAndroidDevice,
   detectWebUsbEnvironment,
   dumpLogcat,
   fetchDeviceInfo,
   formatUsbError,
+  getPairedAndroidDevices,
   startLogcatStream,
+  subscribeUsbHotplug,
   type ActiveAdbSession,
   type StreamController,
 } from './services/webUsbAdb';
+import type { ParsedAiBlueprint } from './utils/deviceAdvisor';
 import { Sidebar } from './components/Sidebar';
 import { EmptyWorkspace } from './components/EmptyWorkspace';
 import { LogToolbar } from './components/LogToolbar';
@@ -60,6 +64,8 @@ import { ExportModal } from './components/ExportModal';
 import { DeviceView } from './components/DeviceView';
 import { CliCommandsView } from './components/CliCommandsView';
 import { SnapshotsView } from './components/SnapshotsView';
+import { PixelOsView } from './components/PixelOsView';
+import { GuideView } from './components/GuideView';
 
 const DEFAULT_FILTER: LogFilter = {
   search: '',
@@ -72,17 +78,19 @@ const DEFAULT_FILTER: LogFilter = {
 };
 
 const VIEW_TITLES: Record<WorkspaceView, string> = {
-  logs: 'System Logs',
-  device: 'Device Info',
-  commands: 'CLI Commands',
-  snapshots: 'Snapshots',
+  guide: 'Guided Setup',
+  logs: 'Phone Logs',
+  device: 'Device Details',
+  pixelos: 'PixelOS Builder',
+  commands: 'Terminal Helper',
+  snapshots: 'Saved Logs',
 };
 
 const MAX_IN_MEMORY_LOGS = 20_000;
 
 export default function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>(() => loadThemePreference());
-  const [activeView, setActiveView] = useState<WorkspaceView>('logs');
+  const [activeView, setActiveView] = useState<WorkspaceView>('guide');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [entries, setEntries] = useState<LogEntry[]>([]);
@@ -103,6 +111,8 @@ export default function App() {
   const [isLoadingDump, setIsLoadingDump] = useState(false);
   const [isRefreshingDevice, setIsRefreshingDevice] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [pairedDeviceCount, setPairedDeviceCount] = useState(0);
+  const [connectedBlueprint, setConnectedBlueprint] = useState<ParsedAiBlueprint | null>(null);
 
   const [snapshots, setSnapshots] = useState<SavedSnapshot[]>(() => loadSavedSnapshots());
 
@@ -208,6 +218,107 @@ export default function App() {
     [filter.buffer, usbEnv, showNotice]
   );
 
+  useEffect(() => {
+    let active = true;
+    const checkPaired = async (autoOpen = false) => {
+      const paired = await getPairedAndroidDevices();
+      if (!active) return;
+      setPairedDeviceCount(paired.length);
+      if (autoOpen && paired.length > 0 && !sessionRef.current) {
+        try {
+          const session = await connectPairedAndroidDevice(paired[0], (status, detail) => {
+            if (!active) return;
+            setConnectionStatus(status);
+            setConnectionDetail(detail ?? '');
+          });
+          if (!active) {
+            await session.close();
+            return;
+          }
+          sessionRef.current = session;
+          const info = await fetchDeviceInfo(session.adb, session.serial);
+          if (!active) return;
+          setDevice(info);
+          setCaptureName(`${info.model}-${new Date().toISOString().slice(0, 10)}`);
+          showNotice(`Auto-detected ${info.manufacturer} ${info.model} over USB-C.`);
+        } catch {
+          // Leave in disconnected state so user can connect manually
+        }
+      }
+    };
+
+    void checkPaired(true);
+
+    const unsubscribe = subscribeUsbHotplug(
+      () => {
+        showNotice('USB device plugged in — checking Android device...');
+        void checkPaired(true);
+      },
+      () => {
+        void checkPaired(false);
+        if (sessionRef.current) {
+          void handleDisconnectUsb();
+        }
+      }
+    );
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [handleDisconnectUsb, showNotice]);
+
+  const handleSelectPresetDevice = useCallback(
+    (preset: 'innova10' | 'pixel8pro') => {
+      if (preset === 'innova10') {
+        setDevice({
+          serial: 'EXAMPLE-INNOVA10',
+          model: 'Innova 10',
+          manufacturer: 'Symphony',
+          brand: 'symphony',
+          device: 'innova10',
+          androidVersion: '12',
+          sdkVersion: '31',
+          buildId: 'innova10_HW1_V12',
+          abi: 'arm64-v8a',
+          isSample: true,
+          rawProps: {
+            'ro.product.device': 'innova10',
+            'ro.board.platform': 'mt6765',
+            'ro.hardware': 'mt6765',
+            'ro.treble.enabled': 'true',
+            'ro.boot.dynamic_partitions': 'true',
+          },
+        });
+        showNotice('Loaded Symphony Innova 10 example — no official PixelOS build found.');
+      } else {
+        setDevice({
+          ...SAMPLE_DEVICE_INFO,
+          model: 'Pixel 8 Pro',
+          manufacturer: 'Google',
+          device: 'husky',
+          rawProps: {
+            'ro.product.device': 'husky',
+            'ro.board.platform': 'zuma',
+            'ro.treble.enabled': 'true',
+            'ro.boot.dynamic_partitions': 'true',
+          },
+        });
+        showNotice('Loaded Pixel 8 Pro example — official PixelOS build available.');
+      }
+    },
+    [showNotice]
+  );
+
+  const handleApplyAiBlueprint = useCallback(
+    (bp: ParsedAiBlueprint) => {
+      setConnectedBlueprint(bp);
+      setActiveView('pixelos');
+      showNotice(bp.summary);
+    },
+    [showNotice]
+  );
+
   const handleConnectUsb = useCallback(async () => {
     setErrorMessage(null);
     if (!usbEnv.supported) {
@@ -232,15 +343,16 @@ export default function App() {
       const info = await fetchDeviceInfo(session.adb, session.serial);
       setDevice(info);
       setCaptureName(`${info.model}-${new Date().toISOString().slice(0, 10)}`);
-      setActiveView('logs');
+      setPairedDeviceCount((prev) => Math.max(1, prev));
 
       await handleRefreshDump(session, 'all');
+      showNotice(`Connected ${info.manufacturer} ${info.model} — recommendations updated.`);
     } catch (err) {
       setConnectionStatus('error');
       setConnectionDetail('');
       setErrorMessage(formatUsbError(err, usbEnv));
     }
-  }, [usbEnv, stopStream, handleRefreshDump]);
+  }, [usbEnv, stopStream, handleRefreshDump, showNotice]);
 
   const handleToggleStream = useCallback(async () => {
     const session = sessionRef.current;
@@ -533,8 +645,8 @@ export default function App() {
               </span>
               {activeView === 'logs' && source === 'sample' && entries.length > 0 && (
                 <>
-                  <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">·</span>
-                  <span className="text-xs text-amber-700 dark:text-amber-400 font-medium">
+                  <span className="hidden sm:inline text-slate-300 dark:text-slate-700" aria-hidden="true">·</span>
+                  <span className="hidden sm:inline text-xs text-amber-700 dark:text-amber-400 font-medium">
                     Sample data
                   </span>
                 </>
@@ -688,6 +800,33 @@ export default function App() {
               onLoadSnapshot={handleLoadSnapshot}
               onDeleteSnapshot={handleDeleteSnapshot}
               onGoToLogs={() => setActiveView('logs')}
+            />
+          )}
+
+          {activeView === 'guide' && (
+            <GuideView
+              device={device}
+              connectionStatus={connectionStatus}
+              usbEnv={usbEnv}
+              errorMessage={errorMessage}
+              hasLogs={entries.length > 0}
+              pairedDeviceCount={pairedDeviceCount}
+              connectedBlueprint={connectedBlueprint}
+              onConnectUsb={handleConnectUsb}
+              onTriggerImport={() => fileInputRef.current?.click()}
+              onSelectPresetDevice={handleSelectPresetDevice}
+              onOpenPixelOs={() => setActiveView('pixelos')}
+              onOpenLogs={() => setActiveView('logs')}
+              onApplyAiBlueprint={handleApplyAiBlueprint}
+            />
+          )}
+
+          {activeView === 'pixelos' && (
+            <PixelOsView
+              onOpenLogs={() => setActiveView('logs')}
+              connectedBlueprint={connectedBlueprint}
+              onClearBlueprint={() => setConnectedBlueprint(null)}
+              onOpenGuide={() => setActiveView('guide')}
             />
           )}
         </main>
