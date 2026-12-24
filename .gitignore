@@ -1,6 +1,10 @@
 node_modules/
 build/
 dist/
+dist-electron/
+release/
+build-resources/platform-tools/
+build-resources/*.zip
 coverage/
 .DS_Store
 *.log

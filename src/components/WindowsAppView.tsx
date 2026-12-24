@@ -331,8 +331,10 @@ export function WindowsAppView() {
                 </h2>
                 <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
                   All Windows Electron files (<code className="font-mono">electron/main.ts</code>,{' '}
-                  <code className="font-mono">electron/preload.ts</code>, <code className="font-mono">electron-builder.yml</code>,
-                  and <code className="font-mono">.github/workflows/build-windows.yml</code>) are already included in this project.
+                  <code className="font-mono">electron/preload.ts</code>,{' '}
+                  <code className="font-mono">electron-builder.yml</code>,{' '}
+                  <code className="font-mono">build-windows.ps1</code>, and{' '}
+                  <code className="font-mono">.github/workflows/build-windows.yml</code>) are already included in this project.
                   Package them into an installable Windows <code className="font-mono">.exe</code> using either method below to unlock
                   native <code className="font-mono">adb.exe</code>, <code className="font-mono">fastboot.exe</code>, sideload, and safe partition flashing.
                 </p>
@@ -363,8 +365,8 @@ export function WindowsAppView() {
                   Build on Windows 10 / 11 PowerShell
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                  Requires Node.js 22+ installed on your Windows PC. Run the downloaded{' '}
-                  <code className="font-mono">build-windows.ps1</code> script inside this project folder:
+                  Requires Node.js 22+ installed on your Windows PC. Run{' '}
+                  <code className="font-mono">build-windows.ps1</code> from this project folder:
                 </p>
                 <div className="flex items-start justify-between gap-2 px-3 py-2.5 rounded-md bg-slate-950 text-slate-100">
                   <code className="font-mono text-xs leading-relaxed whitespace-pre-wrap break-words min-w-0 flex-1">
