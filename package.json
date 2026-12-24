@@ -3,11 +3,15 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "main": "dist-electron/electron/main.js",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
+    "build:electron": "tsc -p electron/tsconfig.json",
+    "fetch:platform-tools": "node scripts/download-platform-tools.mjs",
+    "dist:win": "npm run fetch:platform-tools && ELECTRON_BUILD=true npm run build && npm run build:electron && electron-builder --win --x64 --config electron-builder.yml",
     "preview": "vite preview",
-    "clean": "rm -rf dist server.js",
+    "clean": "rm -rf dist dist-electron server.js",
     "lint": "tsc --noEmit"
   },
   "dependencies": {

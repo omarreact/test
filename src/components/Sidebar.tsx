@@ -2,6 +2,7 @@ import {
   Archive,
   Compass,
   Layers,
+  MonitorDown,
   ScrollText,
   Smartphone,
   Terminal,
@@ -42,6 +43,7 @@ const NAV_ITEMS: { id: WorkspaceView; label: string; icon: typeof ScrollText }[]
   { id: 'device', label: 'Device Details', icon: Smartphone },
   { id: 'commands', label: 'Terminal Helper', icon: Terminal },
   { id: 'snapshots', label: 'Saved Logs', icon: Archive },
+  { id: 'desktop', label: 'Windows App', icon: MonitorDown },
 ];
 
 const BUFFER_ITEMS: { id: LogBuffer; label: string }[] = [

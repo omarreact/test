@@ -66,6 +66,8 @@ import { CliCommandsView } from './components/CliCommandsView';
 import { SnapshotsView } from './components/SnapshotsView';
 import { PixelOsView } from './components/PixelOsView';
 import { GuideView } from './components/GuideView';
+import { WindowsAppView } from './components/WindowsAppView';
+import { getDesktopApi } from './services/desktopBridge';
 
 const DEFAULT_FILTER: LogFilter = {
   search: '',
@@ -84,6 +86,7 @@ const VIEW_TITLES: Record<WorkspaceView, string> = {
   pixelos: 'PixelOS Builder',
   commands: 'Terminal Helper',
   snapshots: 'Saved Logs',
+  desktop: 'Windows App',
 };
 
 const MAX_IN_MEMORY_LOGS = 20_000;
@@ -321,6 +324,62 @@ export default function App() {
 
   const handleConnectUsb = useCallback(async () => {
     setErrorMessage(null);
+
+    // When running inside the installed Windows Electron app, use native adb.exe directly.
+    const desktopApi = getDesktopApi();
+    if (desktopApi) {
+      setConnectionStatus('connecting');
+      setConnectionDetail('Scanning connected USB devices with native adb.exe...');
+      try {
+        const list = await desktopApi.listDevices();
+        const ready = list.find((d) => d.transport === 'adb' && d.state === 'device') ?? list[0];
+        if (!ready) {
+          setConnectionStatus('error');
+          setErrorMessage('No Android device detected by adb.exe or fastboot.exe. Enable USB debugging and check Windows USB drivers.');
+          return;
+        }
+        if (ready.state === 'unauthorized') {
+          setConnectionStatus('authorizing');
+          setErrorMessage('Unlock your phone and tap Allow on the "Allow USB debugging?" prompt, then click Connect again.');
+          return;
+        }
+        if (ready.transport === 'adb' && ready.state === 'device') {
+          const [propRes, logRes] = await Promise.all([
+            desktopApi.runAdbShell(ready.serial, 'getprop'),
+            desktopApi.dumpLogcat(ready.serial, 'all', 3000),
+          ]);
+          const props: Record<string, string> = {};
+          if (propRes.ok) {
+            for (const line of propRes.stdout.split(/\r?\n/)) {
+              const m = line.match(/^\[([^\]]+)\]:\s*\[(.*)\]$/);
+              if (m) props[m[1]] = m[2];
+            }
+          }
+          const info = buildDeviceInfoFromProps(props, ready.serial);
+          setDevice(info);
+          setCaptureName(`${info.model}-${new Date().toISOString().slice(0, 10)}`);
+          setConnectionStatus('connected');
+          setConnectionDetail(`Connected natively via adb.exe (${ready.serial})`);
+          if (logRes.ok) {
+            const parsed = parseLogcatText(logRes.stdout, { startId: 1, inferBuffer: true });
+            nextIdRef.current = parsed.nextId;
+            setEntries(parsed.entries);
+            setSource('usb');
+          }
+          showNotice(`Connected natively to ${info.manufacturer} ${info.model}.`);
+          return;
+        }
+        setConnectionStatus('connected');
+        setErrorMessage(`Device ${ready.serial} is currently in ${ready.state} mode. Open Windows App to flash or reboot.`);
+        setActiveView('desktop');
+        return;
+      } catch (err) {
+        setConnectionStatus('error');
+        setErrorMessage(err instanceof Error ? err.message : 'Native ADB connection failed.');
+        return;
+      }
+    }
+
     if (!usbEnv.supported) {
       setConnectionStatus('error');
       setErrorMessage(usbEnv.reason ?? 'WebUSB is unavailable in this browser.');
@@ -829,6 +888,8 @@ export default function App() {
               onOpenGuide={() => setActiveView('guide')}
             />
           )}
+
+          {activeView === 'desktop' && <WindowsAppView />}
         </main>
       </div>
 
