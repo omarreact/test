@@ -7,6 +7,7 @@ on:
       - main
     tags:
       - "v*"
+  pull_request:
 
 jobs:
   build-windows:
@@ -19,26 +20,11 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund
-
-      - name: Install Electron desktop build tools
-        run: npm install --no-save --no-audit --no-fund electron electron-builder
-
-      - name: Download official Android platform-tools (adb.exe & fastboot.exe)
-        run: node scripts/download-platform-tools.mjs
-
-      - name: Build web UI with relative asset paths
-        env:
-          ELECTRON_BUILD: "true"
-        run: npm run build
-
-      - name: Compile Electron main & preload
-        run: npx tsc -p electron/tsconfig.json
-
-      - name: Package Windows NSIS & Portable installers
-        run: npx electron-builder --win --x64 --config electron-builder.yml
+      - name: Build Windows installers
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File build-windows.ps1
 
       - name: Upload Windows installers
         uses: actions/upload-artifact@v4
