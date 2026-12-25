@@ -2,6 +2,7 @@ import {
   Archive,
   Compass,
   Layers,
+  MoonStar,
   MonitorDown,
   ScrollText,
   Smartphone,
@@ -39,6 +40,7 @@ interface SidebarProps {
 const NAV_ITEMS: { id: WorkspaceView; label: string; icon: typeof ScrollText }[] = [
   { id: 'guide', label: 'Guided Setup', icon: Compass },
   { id: 'pixelos', label: 'PixelOS Builder', icon: Layers },
+  { id: 'lunaris', label: 'Lunaris AOSP 3.14', icon: MoonStar },
   { id: 'logs', label: 'Phone Logs', icon: ScrollText },
   { id: 'device', label: 'Device Details', icon: Smartphone },
   { id: 'commands', label: 'Terminal Helper', icon: Terminal },
