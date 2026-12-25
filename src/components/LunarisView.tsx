@@ -74,8 +74,6 @@ export function LunarisView({ device, connectionStatus, onConnectUsb }: LunarisV
     window.setTimeout(() => setNotice(''), 2800);
   };
 
-  const hashCommand = (filename: string) => 'Get-FileHash " .\\' + filename + '" -Algorithm SHA256';
-
   return (
     <div className="h-full overflow-y-auto px-5 py-7 md:px-10 md:py-9">
       <div className="max-w-5xl mx-auto space-y-7 pb-8">
