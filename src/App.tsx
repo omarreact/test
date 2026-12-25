@@ -65,6 +65,7 @@ import { DeviceView } from './components/DeviceView';
 import { CliCommandsView } from './components/CliCommandsView';
 import { SnapshotsView } from './components/SnapshotsView';
 import { PixelOsView } from './components/PixelOsView';
+import { LunarisView } from './components/LunarisView';
 import { GuideView } from './components/GuideView';
 import { WindowsAppView } from './components/WindowsAppView';
 import { getDesktopApi } from './services/desktopBridge';
@@ -84,6 +85,7 @@ const VIEW_TITLES: Record<WorkspaceView, string> = {
   logs: 'Phone Logs',
   device: 'Device Details',
   pixelos: 'PixelOS Builder',
+  lunaris: 'Lunaris AOSP 3.14',
   commands: 'Terminal Helper',
   snapshots: 'Saved Logs',
   desktop: 'Windows App',
@@ -875,6 +877,7 @@ export default function App() {
               onTriggerImport={() => fileInputRef.current?.click()}
               onSelectPresetDevice={handleSelectPresetDevice}
               onOpenPixelOs={() => setActiveView('pixelos')}
+              onOpenLunaris={() => setActiveView('lunaris')}
               onOpenLogs={() => setActiveView('logs')}
               onApplyAiBlueprint={handleApplyAiBlueprint}
             />
@@ -886,6 +889,14 @@ export default function App() {
               connectedBlueprint={connectedBlueprint}
               onClearBlueprint={() => setConnectedBlueprint(null)}
               onOpenGuide={() => setActiveView('guide')}
+            />
+          )}
+
+          {activeView === 'lunaris' && (
+            <LunarisView
+              device={device}
+              connectionStatus={connectionStatus}
+              onConnectUsb={handleConnectUsb}
             />
           )}
 
